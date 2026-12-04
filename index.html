@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="description" content="دفتر آجل رقمي لإدارة حسابات عملاء بوفية الأمل.">
+  <title>دفتر الآجل الذكي - بوفية الأمل</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+    body { font-family: 'Cairo', sans-serif; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #22d3ee; outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-900 pb-12 text-slate-100">
+  <header class="sticky top-0 z-40 border-b border-slate-700 bg-slate-800 p-4 shadow-md">
+    <div class="mx-auto flex max-w-4xl items-center justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-black text-amber-400">دفتر الآجل الذكي</h1>
+        <p class="text-sm font-bold text-emerald-400">بوفية الأمل | 770928719</p>
+      </div>
+      <button id="settingsOpen" class="rounded-lg bg-slate-700 px-3 py-2 text-xs font-bold transition hover:bg-slate-600">⚙️ إعدادات الذكاء الاصطناعي</button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-4xl space-y-6 p-4">
+    <section class="grid grid-cols-2 gap-4" aria-label="ملخص الحسابات">
+      <div class="rounded-xl border border-slate-700 bg-slate-800 p-4 shadow">
+        <p class="text-xs text-slate-400">إجمالي الديون العامة</p>
+        <h2 id="totalDebt" class="mt-1 text-2xl font-black text-rose-400">0 ر.ي</h2>
+      </div>
+      <div class="rounded-xl border border-slate-700 bg-slate-800 p-4 shadow">
+        <p class="text-xs text-slate-400">عدد العملاء</p>
+        <h2 id="totalClients" class="mt-1 text-2xl font-black text-cyan-400">0</h2>
+      </div>
+    </section>
+
+    <section class="space-y-3 rounded-xl border border-slate-700 bg-slate-800 p-4 shadow">
+      <h2 class="flex items-center gap-2 text-base font-bold text-amber-300">📷 مسح كشف الدفتر الورقي (ذكاء اصطناعي)</h2>
+      <p class="text-xs text-slate-400">صوّر صفحة الدفتر أو ارفع صورتها لاستخراج الحركات. راجع النتائج قبل إضافتها.</p>
+      <input type="file" id="receiptInput" accept="image/*" class="w-full cursor-pointer text-sm text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-amber-500 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-slate-950 hover:file:bg-amber-400">
+      <button id="processBtn" class="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400">تحليل الكشف واستخراج الحسابات</button>
+    </section>
+
+    <section class="space-y-3 rounded-xl border border-slate-700 bg-slate-800 p-4 shadow">
+      <h2 class="text-base font-bold text-cyan-300">➕ إضافة حركة جديدة يدوياً</h2>
+      <form id="transactionForm" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <input required maxlength="80" type="text" id="clientName" placeholder="اسم العميل" class="rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm focus:border-cyan-500 focus:outline-none">
+        <select id="transType" class="rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm focus:border-cyan-500 focus:outline-none">
+          <option value="debt">سحب (دين جديد)</option><option value="payment">واصل (تسديد)</option>
+        </select>
+        <input required min="0.01" step="0.01" type="number" id="transAmount" placeholder="المبلغ (ر.ي)" class="rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm focus:border-cyan-500 focus:outline-none">
+        <button class="rounded-lg bg-cyan-600 py-2.5 text-sm font-bold text-white transition hover:bg-cyan-500 sm:col-span-3">حفظ الحركة</button>
+      </form>
+    </section>
+
+    <section class="overflow-hidden rounded-xl border border-slate-700 bg-slate-800 shadow">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-700 p-4">
+        <h2 class="text-base font-bold text-slate-200">📋 حسابات عملاء بوفية الأمل</h2>
+        <input type="search" id="searchClient" placeholder="بحث عن عميل..." class="w-44 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs focus:outline-none">
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-right text-sm">
+          <thead class="bg-slate-900 text-xs text-slate-400"><tr><th class="p-3">اسم العميل</th><th class="p-3">الإجمالي المتبقي</th><th class="p-3 text-center">الإجراءات</th></tr></thead>
+          <tbody id="clientsTableBody" class="divide-y divide-slate-700"></tbody>
+        </table>
+        <p id="emptyState" class="hidden p-6 text-center text-sm text-slate-400">لا توجد حسابات مطابقة.</p>
+      </div>
+    </section>
+
+    <section class="space-y-3 rounded-xl border border-slate-700 bg-slate-800 p-4 shadow">
+      <h2 class="text-base font-bold text-emerald-300">💾 النسخ الاحتياطي وتصدير التقارير</h2>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <button id="exportPdf" class="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500">📄 تنزيل تقارير الحسابات PDF</button>
+        <button id="exportJson" class="flex items-center justify-center gap-2 rounded-lg bg-slate-700 py-2.5 text-sm font-bold text-white transition hover:bg-slate-600">📥 حفظ نسخة احتياطية (JSON)</button>
+      </div>
+      <p class="text-xs text-slate-400">تُحفظ الحسابات على هذا الجهاز والمتصفح فقط. نزّل نسخة احتياطية بانتظام.</p>
+    </section>
+  </main>
+
+  <div id="clientModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-slate-700 bg-slate-800 p-5">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <h2 id="modalTitle" class="text-lg font-bold text-amber-400">كشف حساب العميل</h2>
+        <button id="modalClose" aria-label="إغلاق" class="text-xl font-bold text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div id="modalBody" class="space-y-3"></div>
+      <div class="flex gap-2 pt-2">
+        <button id="shareButton" class="flex-1 rounded-lg bg-emerald-600 py-2 text-sm font-bold text-white hover:bg-emerald-500">إرسال واتساب</button>
+        <button id="renameButton" class="rounded-lg bg-slate-700 px-4 py-2 text-sm font-bold text-white hover:bg-slate-600">تعديل الاسم</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="w-full max-w-md space-y-4 rounded-2xl border border-slate-700 bg-slate-800 p-5">
+      <h2 id="settingsTitle" class="text-lg font-bold text-amber-400">إعدادات مفتاح الذكاء الاصطناعي</h2>
+      <p class="text-xs text-slate-400">أدخل مفتاح Gemini API لتفعيل مسح الكشوفات. سيُحفظ المفتاح في تخزين المتصفح على هذا الجهاز، ويُرسل إلى Google عند التحليل.</p>
+      <input type="password" id="apiKeyInput" autocomplete="off" placeholder="أدخل مفتاح API هنا..." class="w-full rounded-lg border border-slate-700 bg-slate-900 p-2.5 text-sm">
+      <div class="flex justify-end gap-2">
+        <button id="settingsCancel" class="rounded-lg bg-slate-700 px-4 py-2 text-sm">إلغاء</button>
+        <button id="settingsSave" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950">حفظ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+    const DB_KEY = 'bofia_debts';
+    const $ = (id) => document.getElementById(id);
+    let db = loadDatabase();
+    let currentClient = null;
+
+    function loadDatabase() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(DB_KEY) || '{}');
+        if (!stored || Array.isArray(stored) || typeof stored !== 'object') return {};
+        for (const [name, transactions] of Object.entries(stored)) {
+          if (!Array.isArray(transactions)) delete stored[name];
+          else stored[name] = transactions.filter(t => t && (t.type === 'debt' || t.type === 'payment') && Number.isFinite(Number(t.amount)) && Number(t.amount) >= 0);
+        }
+        return stored;
+      } catch (error) {
+        console.error('تعذر قراءة بيانات الدفتر:', error);
+        return {};
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+        renderClients();
+      } catch (error) {
+        alert('تعذر حفظ البيانات. قد تكون مساحة التخزين ممتلئة. نزّل نسخة احتياطية ثم أفرغ مساحة.');
+        console.error(error);
+      }
+    }
+
+    function getFormattedDayAndDate() {
+      const now = new Date();
+      return `${now.toLocaleDateString('ar-YE', { weekday: 'long' })} ${now.toLocaleDateString('ar-YE')}`;
+    }
+
+    function calculateBalance(transactions) {
+      return transactions.reduce((balance, t) => balance + (t.type === 'debt' ? Number(t.amount) : -Number(t.amount)), 0);
+    }
+
+    function money(value) { return Number(value).toLocaleString('ar-YE', { maximumFractionDigits: 2 }); }
+
+    function renderClients() {
+      const tbody = $('clientsTableBody');
+      const search = $('searchClient').value.trim().toLocaleLowerCase();
+      tbody.replaceChildren();
+      const entries = Object.entries(db).filter(([name]) => name.toLocaleLowerCase().includes(search)).sort(([a], [b]) => a.localeCompare(b, 'ar'));
+      let total = 0;
+      for (const [name, transactions] of entries) {
+        const balance = calculateBalance(transactions);
+        total += balance;
+        const row = document.createElement('tr');
+        row.className = 'transition hover:bg-slate-700/40';
+        const nameCell = document.createElement('td');
+        nameCell.className = 'p-3 font-bold text-slate-200';
+        nameCell.textContent = name;
+        const balanceCell = document.createElement('td');
+        balanceCell.className = `p-3 font-black ${balance > 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+        balanceCell.textContent = `${money(balance)} ر.ي`;
+        const actions = document.createElement('td');
+        actions.className = 'space-x-1 space-x-reverse p-3 text-center';
+        const details = document.createElement('button');
+        details.type = 'button'; details.dataset.action = 'details'; details.dataset.client = name;
+        details.className = 'rounded bg-slate-700 px-3 py-1 text-xs hover:bg-slate-600'; details.textContent = 'التفاصيل';
+        const remove = document.createElement('button');
+        remove.type = 'button'; remove.dataset.action = 'delete-client'; remove.dataset.client = name;
+        remove.className = 'rounded bg-rose-900/40 px-2 py-1 text-xs text-rose-300 hover:bg-rose-900'; remove.textContent = 'حذف';
+        actions.append(details, remove); row.append(nameCell, balanceCell, actions); tbody.append(row);
+      }
+      $('emptyState').classList.toggle('hidden', entries.length !== 0);
+      $('totalDebt').textContent = `${money(total)} ر.ي`;
+      $('totalClients').textContent = Object.keys(db).length.toLocaleString('ar-YE');
+    }
+
+    function openClientModal(client) {
+      if (!db[client]) return;
+      currentClient = client;
+      $('modalTitle').textContent = `كشف حساب: ${client} (بوفية الأمل)`;
+      const body = $('modalBody'); body.replaceChildren();
+      let runningBalance = 0;
+      const list = db[client];
+      if (!list.length) {
+        const empty = document.createElement('p'); empty.className = 'py-4 text-center text-slate-400'; empty.textContent = 'لا توجد حركات مسجلة.'; body.append(empty);
+      }
+      list.forEach((transaction, index) => {
+        runningBalance += transaction.type === 'debt' ? Number(transaction.amount) : -Number(transaction.amount);
+        const card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3 text-xs';
+        const info = document.createElement('div');
+        const date = document.createElement('span'); date.className = 'block text-slate-400'; date.textContent = transaction.date || '';
+        const amount = document.createElement('span'); amount.className = `font-bold ${transaction.type === 'debt' ? 'text-rose-400' : 'text-emerald-400'}`;
+        amount.textContent = `${transaction.type === 'debt' ? 'سحب: ' : 'واصل: '}${money(transaction.amount)} ر.ي`;
+        info.append(date, amount);
+        const controls = document.createElement('div'); controls.className = 'flex items-center gap-2';
+        const balance = document.createElement('span'); balance.className = 'font-bold text-slate-300'; balance.textContent = `المتبقي: ${money(runningBalance)} ر.ي`;
+        const remove = document.createElement('button'); remove.type = 'button'; remove.dataset.action = 'delete-transaction'; remove.dataset.index = String(index); remove.className = 'text-base text-rose-400 hover:text-rose-300'; remove.setAttribute('aria-label', 'حذف الحركة'); remove.textContent = '🗑️';
+        controls.append(balance, remove); card.append(info, controls); body.append(card);
+      });
+      $('clientModal').classList.remove('hidden'); $('clientModal').classList.add('flex');
+    }
+
+    function closeClientModal() {
+      $('clientModal').classList.add('hidden'); $('clientModal').classList.remove('flex'); currentClient = null;
+    }
+    function openSettings() {
+      $('apiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
+      $('settingsModal').classList.remove('hidden'); $('settingsModal').classList.add('flex');
+      $('apiKeyInput').focus();
+    }
+    function closeSettings() { $('settingsModal').classList.add('hidden'); $('settingsModal').classList.remove('flex'); }
+
+    $('transactionForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = $('clientName').value.trim();
+      const type = $('transType').value;
+      const amount = Number($('transAmount').value);
+      if (!name || !Number.isFinite(amount) || amount <= 0) { alert('الرجاء إدخال اسم العميل ومبلغ صحيح.'); return; }
+      if (!db[name]) db[name] = [];
+      db[name].push({ id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, date: getFormattedDayAndDate(), type, amount });
+      saveData(); event.target.reset(); $('clientName').focus(); alert('تمت إضافة الحركة بنجاح.');
+    });
+
+    $('clientsTableBody').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action]'); if (!button) return;
+      const client = button.dataset.client;
+      if (button.dataset.action === 'details') openClientModal(client);
+      if (button.dataset.action === 'delete-client' && confirm(`هل أنت متأكد من حذف حساب العميل (${client}) نهائياً؟`)) { delete db[client]; saveData(); }
+    });
+    $('modalBody').addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-action="delete-transaction"]');
+      if (!button || !currentClient || !confirm('هل تريد حذف هذه الحركة؟')) return;
+      db[currentClient].splice(Number(button.dataset.index), 1);
+      if (!db[currentClient].length) { delete db[currentClient]; closeClientModal(); }
+      saveData(); if (currentClient) openClientModal(currentClient);
+    });
+    $('searchClient').addEventListener('input', renderClients);
+    $('settingsOpen').addEventListener('click', openSettings);
+    $('settingsCancel').addEventListener('click', closeSettings);
+    $('settingsSave').addEventListener('click', () => {
+      const key = $('apiKeyInput').value.trim();
+      if (key) localStorage.setItem('gemini_api_key', key); else localStorage.removeItem('gemini_api_key');
+      alert(key ? 'تم حفظ مفتاح الذكاء الاصطناعي.' : 'تم حذف مفتاح الذكاء الاصطناعي.'); closeSettings();
+    });
+    $('modalClose').addEventListener('click', closeClientModal);
+    $('clientModal').addEventListener('click', (event) => { if (event.target === $('clientModal')) closeClientModal(); });
+    $('settingsModal').addEventListener('click', (event) => { if (event.target === $('settingsModal')) closeSettings(); });
+    $('renameButton').addEventListener('click', () => {
+      if (!currentClient || !db[currentClient]) return;
+      const oldName = currentClient;
+      const proposed = prompt('أدخل الاسم الجديد للعميل:', oldName);
+      if (proposed === null) return;
+      const newName = proposed.trim();
+      if (!newName || newName === oldName) return;
+      db[newName] = [...(db[newName] || []), ...db[oldName]];
+      delete db[oldName]; saveData(); openClientModal(newName);
+    });
+    $('shareButton').addEventListener('click', () => {
+      if (!currentClient || !db[currentClient]) return;
+      const list = db[currentClient];
+      let text = `*بوفية الأمل - كشف حساب العميل*\nالاسم: ${currentClient}\nرقم التواصل: 770928719\n------------------\n`;
+      list.forEach(t => { text += `${t.date || ''} | ${t.type === 'debt' ? 'سحب' : 'واصل'}: ${money(t.amount)} ر.ي\n`; });
+      text += `------------------\n*صافي المبلغ المتبقي: ${money(calculateBalance(list))} ر.ي*`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    });
+
+    $('processBtn').addEventListener('click', processReceipt);
+    async function processReceipt() {
+      const file = $('receiptInput').files[0];
+      const apiKey = localStorage.getItem('gemini_api_key');
+      if (!apiKey) { alert('أدخل مفتاح Gemini API من الإعدادات أولاً.'); openSettings(); return; }
+      if (!file) { alert('الرجاء اختيار صورة الكشف الورقي أولاً.'); return; }
+      if (!file.type.startsWith('image/')) { alert('الملف المحدد ليس صورة.'); return; }
+      if (file.size > 10 * 1024 * 1024) { alert('حجم الصورة أكبر من 10 ميغابايت.'); return; }
+      const btn = $('processBtn'); btn.disabled = true; btn.textContent = 'جاري تحليل الكشف بالذكاء الاصطناعي...';
+      try {
+        const base64Data = await new Promise((resolve, reject) => {
+          const reader = new FileReader(); reader.onerror = () => reject(new Error('تعذرت قراءة الصورة.'));
+          reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.readAsDataURL(file);
+        });
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [
+            { text: 'اقرأ صورة كشف الديون المكتوبة بخط اليد واستخرج أسماء الأشخاص والمبالغ. افترض أن كل حركة سحب (debt) ما لم يكتب بجانبها واصل أو تسديد فتعتبر (payment). أعد JSON فقط بهذا الشكل: [{"name":"اسم العميل","type":"debt أو payment","amount":رقم}]. لا تخمّن الأرقام غير الواضحة؛ تجاهلها.' },
+            { inline_data: { mime_type: file.type, data: base64Data } }
+          ] }], generationConfig: { responseMimeType: 'application/json' } })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.error) throw new Error(data.error?.message || `خطأ من Google API (HTTP ${response.status}).`);
+        const candidate = data.candidates?.[0];
+        if (!candidate?.content?.parts?.length) throw new Error(`لم تصل نتيجة تحليل صالحة: ${candidate?.finishReason || data.promptFeedback?.blockReason || 'لا يوجد محتوى'}`);
+        const raw = candidate.content.parts.map(part => part.text || '').join('').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+        const items = JSON.parse(raw);
+        if (!Array.isArray(items)) throw new Error('صيغة نتيجة التحليل غير صحيحة.');
+        const valid = items.map(item => ({ name: typeof item.name === 'string' ? item.name.trim().slice(0, 80) : '', type: item.type === 'payment' ? 'payment' : item.type === 'debt' ? 'debt' : null, amount: Number(item.amount) }))
+          .filter(item => item.name && item.type && Number.isFinite(item.amount) && item.amount > 0);
+        if (!valid.length) throw new Error('لم يتم العثور على حركات صالحة.');
+        const summary = valid.map(item => `${item.name}: ${money(item.amount)} ر.ي (${item.type === 'debt' ? 'سحب' : 'واصل'})`).join('\n');
+        if (!confirm(`تم استخراج ${valid.length} حركة. راجعها قبل الإضافة:\n\n${summary}\n\nهل تريد المتابعة؟`)) return;
+        const date = getFormattedDayAndDate();
+        valid.forEach(item => { if (!db[item.name]) db[item.name] = []; db[item.name].push({ id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, date, type: item.type, amount: item.amount }); });
+        saveData(); alert(`تمت إضافة ${valid.length} حركة.`);
+      } catch (error) {
+        console.error('Gemini receipt analysis error:', error);
+        alert(`تعذر تحليل الصورة: ${(error.message || 'خطأ غير معروف').slice(0, 400)}`);
+      } finally { btn.disabled = false; btn.textContent = 'تحليل الكشف واستخراج الحسابات'; $('receiptInput').value = ''; }
+    }
+
+    $('exportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), data: db }, null, 2)], { type: 'application/json;charset=utf-8' });
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'bofia_alamal_backup.json'; link.click(); URL.revokeObjectURL(link.href);
+    });
+    $('exportPdf').addEventListener('click', () => {
+      if (!window.jspdf?.jsPDF) { alert('تعذر تحميل مكتبة PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.'); return; }
+      const { jsPDF } = window.jspdf; const doc = new jsPDF();
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.text('Bofia Al-Amal - Debt Ledger Report', 105, 15, { align: 'center' });
+      doc.setFontSize(10); let y = 28; let total = 0;
+      for (const [client, transactions] of Object.entries(db)) {
+        const balance = calculateBalance(transactions); total += balance;
+        const line = `${client} | Balance: ${money(balance)} RY`;
+        const lines = doc.splitTextToSize(line, 180);
+        if (y + lines.length * 6 > 280) { doc.addPage(); y = 20; }
+        doc.text(lines, 15, y); y += lines.length * 6 + 3;
+      }
+      if (y + 15 > 285) { doc.addPage(); y = 20; }
+      doc.setFont('helvetica', 'bold'); doc.text(`Total General Debt: ${money(total)} RY`, 15, y + 8); doc.save('bofia_alamal_report.pdf');
+    });
+
+    renderClients();
+  </script>
+</body>
+</html>
